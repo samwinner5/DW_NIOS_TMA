@@ -1,28 +1,400 @@
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
+import { z } from "zod";
+import { nanoid } from "nanoid";
+import * as db from "./db";
+import { storagePut, storageGetSignedUrl } from "./storage";
+import { notifyOwner } from "./_core/notification";
 
 export const appRouter = router({
-    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+      return { success: true } as const;
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  // ============ CATEGORIES ============
+  categories: router({
+    list: publicProcedure.query(async () => {
+      return db.getAllCategories();
+    }),
+    create: adminProcedure.input(z.object({
+      name: z.string().min(1),
+      slug: z.string().min(1),
+      description: z.string().optional(),
+      imageUrl: z.string().optional(),
+      sortOrder: z.number().optional(),
+    })).mutation(async ({ input }) => {
+      await db.createCategory(input);
+      return { success: true };
+    }),
+  }),
+
+  // ============ PRODUCTS ============
+  products: router({
+    list: publicProcedure.input(z.object({
+      classLevel: z.string().optional(),
+      subject: z.string().optional(),
+      materialType: z.string().optional(),
+      categoryId: z.number().optional(),
+      search: z.string().optional(),
+      isFeatured: z.boolean().optional(),
+      limit: z.number().optional(),
+      offset: z.number().optional(),
+    }).optional()).query(async ({ input }) => {
+      return db.getProducts(input ?? {});
+    }),
+    bySlug: publicProcedure.input(z.object({ slug: z.string() })).query(async ({ input }) => {
+      return db.getProductBySlug(input.slug);
+    }),
+    byId: publicProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+      return db.getProductById(input.id);
+    }),
+    create: adminProcedure.input(z.object({
+      title: z.string().min(1),
+      slug: z.string().min(1),
+      description: z.string().optional(),
+      price: z.string(),
+      originalPrice: z.string().optional(),
+      categoryId: z.number(),
+      classLevel: z.enum(["10th", "12th"]),
+      subject: z.string(),
+      materialType: z.enum(["TMA", "Solved Papers", "Guess Papers", "Notes", "Study Material"]),
+      fileKey: z.string().optional(),
+      fileUrl: z.string().optional(),
+      previewUrl: z.string().optional(),
+      thumbnailUrl: z.string().optional(),
+      downloadLimit: z.number().optional(),
+      isActive: z.boolean().optional(),
+      isFeatured: z.boolean().optional(),
+    })).mutation(async ({ input }) => {
+      await db.createProduct(input);
+      return { success: true };
+    }),
+    update: adminProcedure.input(z.object({
+      id: z.number(),
+      title: z.string().optional(),
+      slug: z.string().optional(),
+      description: z.string().optional(),
+      price: z.string().optional(),
+      originalPrice: z.string().optional(),
+      categoryId: z.number().optional(),
+      classLevel: z.enum(["10th", "12th"]).optional(),
+      subject: z.string().optional(),
+      materialType: z.enum(["TMA", "Solved Papers", "Guess Papers", "Notes", "Study Material"]).optional(),
+      fileKey: z.string().optional(),
+      fileUrl: z.string().optional(),
+      previewUrl: z.string().optional(),
+      thumbnailUrl: z.string().optional(),
+      downloadLimit: z.number().optional(),
+      isActive: z.boolean().optional(),
+      isFeatured: z.boolean().optional(),
+    })).mutation(async ({ input }) => {
+      const { id, ...data } = input;
+      await db.updateProduct(id, data);
+      return { success: true };
+    }),
+    delete: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      await db.deleteProduct(input.id);
+      return { success: true };
+    }),
+  }),
+
+  // ============ CART ============
+  cart: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      return db.getCartItems(ctx.user.id);
+    }),
+    add: protectedProcedure.input(z.object({ productId: z.number() })).mutation(async ({ ctx, input }) => {
+      await db.addToCart(ctx.user.id, input.productId);
+      return { success: true };
+    }),
+    remove: protectedProcedure.input(z.object({ productId: z.number() })).mutation(async ({ ctx, input }) => {
+      await db.removeFromCart(ctx.user.id, input.productId);
+      return { success: true };
+    }),
+    updateQuantity: protectedProcedure.input(z.object({ productId: z.number(), quantity: z.number() })).mutation(async ({ ctx, input }) => {
+      await db.updateCartItemQuantity(ctx.user.id, input.productId, input.quantity);
+      return { success: true };
+    }),
+    clear: protectedProcedure.mutation(async ({ ctx }) => {
+      await db.clearCart(ctx.user.id);
+      return { success: true };
+    }),
+  }),
+
+  // ============ ORDERS ============
+  orders: router({
+    create: protectedProcedure.input(z.object({
+      couponCode: z.string().optional(),
+      customerName: z.string().min(1),
+      customerEmail: z.string().email(),
+      customerPhone: z.string().min(10),
+      customerAddress: z.string().min(1),
+      customerCity: z.string().min(1),
+      customerState: z.string().min(1),
+      customerPincode: z.string().min(5),
+    })).mutation(async ({ ctx, input }) => {
+      const cartItems = await db.getCartItems(ctx.user.id);
+      if (cartItems.length === 0) throw new Error("Cart is empty");
+
+      let totalAmount = 0;
+      const items = cartItems.map(item => {
+        const price = Number(item.product?.price ?? 0);
+        totalAmount += price * (item.quantity || 1);
+        return {
+          productId: item.productId,
+          productTitle: item.product?.title ?? "Unknown",
+          price: String(price),
+          quantity: item.quantity || 1,
+        };
+      });
+
+      let discountAmount = 0;
+      if (input.couponCode) {
+        const coupon = await db.getCouponByCode(input.couponCode);
+        if (coupon && coupon.isActive) {
+          const minOrder = Number(coupon.minOrderAmount ?? 0);
+          if (totalAmount >= minOrder) {
+            if (coupon.discountType === "percentage") {
+              discountAmount = totalAmount * Number(coupon.discountValue) / 100;
+            } else {
+              discountAmount = Number(coupon.discountValue);
+            }
+            if (discountAmount > totalAmount) discountAmount = totalAmount;
+            await db.incrementCouponUsage(input.couponCode);
+          }
+        }
+      }
+
+      const finalAmount = totalAmount - discountAmount;
+      const orderNumber = `DWA-${Date.now()}-${nanoid(6)}`;
+
+      const order = await db.createOrder({
+        userId: ctx.user.id,
+        orderNumber,
+        totalAmount: String(finalAmount),
+        discountAmount: String(discountAmount),
+        couponCode: input.couponCode,
+        customerName: input.customerName,
+        customerEmail: input.customerEmail,
+        customerPhone: input.customerPhone,
+        customerAddress: input.customerAddress,
+        customerCity: input.customerCity,
+        customerState: input.customerState,
+        customerPincode: input.customerPincode,
+        items,
+      });
+
+      // Notify owner about new order
+      try {
+        await notifyOwner({
+          title: `New Order: ${orderNumber}`,
+          content: `New order from ${input.customerName} (${input.customerEmail}) for ₹${finalAmount}. Items: ${items.map(i => i.productTitle).join(", ")}`,
+        });
+      } catch (e) {
+        console.error("Failed to notify owner:", e);
+      }
+
+      return { orderNumber, totalAmount: finalAmount, order };
+    }),
+    myOrders: protectedProcedure.query(async ({ ctx }) => {
+      return db.getUserOrders(ctx.user.id);
+    }),
+    byNumber: protectedProcedure.input(z.object({ orderNumber: z.string() })).query(async ({ ctx, input }) => {
+      const order = await db.getOrderByNumber(input.orderNumber);
+      if (!order) return null;
+      if (order.userId !== ctx.user.id && ctx.user.role !== "admin") return null;
+      return order;
+    }),
+    confirmPayment: protectedProcedure.input(z.object({
+      orderNumber: z.string(),
+      razorpayOrderId: z.string().optional(),
+      razorpayPaymentId: z.string().optional(),
+      razorpaySignature: z.string().optional(),
+      paymentMethod: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      await db.updateOrderPayment(input.orderNumber, {
+        status: "paid",
+        razorpayOrderId: input.razorpayOrderId,
+        razorpayPaymentId: input.razorpayPaymentId,
+        razorpaySignature: input.razorpaySignature,
+        paymentMethod: input.paymentMethod,
+      });
+
+      // Create download entries
+      const order = await db.getOrderByNumber(input.orderNumber);
+      if (order) {
+        const productIds = order.items.map(i => i.productId);
+        await db.createDownloadEntries(ctx.user.id, order.id, productIds);
+      }
+
+      // Clear cart
+      await db.clearCart(ctx.user.id);
+
+      return { success: true };
+    }),
+    // Admin: list all orders
+    listAll: adminProcedure.input(z.object({
+      limit: z.number().optional(),
+      offset: z.number().optional(),
+    }).optional()).query(async ({ input }) => {
+      return db.getAllOrders(input?.limit, input?.offset);
+    }),
+    // Admin: update order status
+    updateStatus: adminProcedure.input(z.object({
+      orderNumber: z.string(),
+      status: z.enum(["pending", "paid", "failed", "refunded"]),
+    })).mutation(async ({ input }) => {
+      await db.updateOrderPayment(input.orderNumber, { status: input.status });
+      return { success: true };
+    }),
+  }),
+
+  // ============ DOWNLOADS ============
+  downloads: router({
+    myDownloads: protectedProcedure.query(async ({ ctx }) => {
+      return db.getUserDownloads(ctx.user.id);
+    }),
+    getLink: protectedProcedure.input(z.object({ productId: z.number() })).mutation(async ({ ctx, input }) => {
+      const entry = await db.getDownloadEntry(ctx.user.id, input.productId);
+      if (!entry) throw new Error("No download access for this product");
+      if (entry.downloadCount >= entry.maxDownloads) throw new Error("Download limit reached");
+
+      const product = await db.getProductById(input.productId);
+      if (!product?.fileKey) throw new Error("File not available");
+
+      await db.incrementDownloadCount(entry.id);
+      const signedUrl = await storageGetSignedUrl(product.fileKey);
+      return { url: signedUrl, remainingDownloads: entry.maxDownloads - entry.downloadCount - 1 };
+    }),
+  }),
+
+  // ============ COUPONS ============
+  coupons: router({
+    validate: publicProcedure.input(z.object({ code: z.string(), orderAmount: z.number() })).query(async ({ input }) => {
+      const coupon = await db.getCouponByCode(input.code);
+      if (!coupon) return { valid: false, message: "Invalid coupon code" };
+      if (!coupon.isActive) return { valid: false, message: "Coupon is no longer active" };
+      if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) return { valid: false, message: "Coupon has expired" };
+      if (coupon.maxUses && coupon.usedCount >= coupon.maxUses) return { valid: false, message: "Coupon usage limit reached" };
+      const minOrder = Number(coupon.minOrderAmount ?? 0);
+      if (input.orderAmount < minOrder) return { valid: false, message: `Minimum order amount is ₹${minOrder}` };
+
+      let discount = 0;
+      if (coupon.discountType === "percentage") {
+        discount = input.orderAmount * Number(coupon.discountValue) / 100;
+      } else {
+        discount = Number(coupon.discountValue);
+      }
+      if (discount > input.orderAmount) discount = input.orderAmount;
+
+      return { valid: true, discount, discountType: coupon.discountType, discountValue: Number(coupon.discountValue), message: `Coupon applied! You save ₹${discount.toFixed(2)}` };
+    }),
+    // Admin
+    list: adminProcedure.query(async () => {
+      return db.getAllCoupons();
+    }),
+    create: adminProcedure.input(z.object({
+      code: z.string().min(1),
+      discountType: z.enum(["percentage", "fixed"]),
+      discountValue: z.string(),
+      minOrderAmount: z.string().optional(),
+      maxUses: z.number().optional(),
+      isActive: z.boolean().optional(),
+      expiresAt: z.date().optional(),
+    })).mutation(async ({ input }) => {
+      await db.createCoupon(input);
+      return { success: true };
+    }),
+    update: adminProcedure.input(z.object({
+      id: z.number(),
+      code: z.string().optional(),
+      discountType: z.enum(["percentage", "fixed"]).optional(),
+      discountValue: z.string().optional(),
+      minOrderAmount: z.string().optional(),
+      maxUses: z.number().optional(),
+      isActive: z.boolean().optional(),
+      expiresAt: z.date().optional(),
+    })).mutation(async ({ input }) => {
+      const { id, ...data } = input;
+      await db.updateCoupon(id, data);
+      return { success: true };
+    }),
+  }),
+
+  // ============ BLOG ============
+  blog: router({
+    published: publicProcedure.input(z.object({
+      limit: z.number().optional(),
+      offset: z.number().optional(),
+    }).optional()).query(async ({ input }) => {
+      return db.getPublishedBlogPosts(input?.limit, input?.offset);
+    }),
+    bySlug: publicProcedure.input(z.object({ slug: z.string() })).query(async ({ input }) => {
+      return db.getBlogPostBySlug(input.slug);
+    }),
+    // Admin
+    listAll: adminProcedure.query(async () => {
+      return db.getAllBlogPosts();
+    }),
+    create: adminProcedure.input(z.object({
+      title: z.string().min(1),
+      slug: z.string().min(1),
+      content: z.string().optional(),
+      excerpt: z.string().optional(),
+      coverImageUrl: z.string().optional(),
+      isPublished: z.boolean().optional(),
+      publishedAt: z.date().optional(),
+    })).mutation(async ({ ctx, input }) => {
+      await db.createBlogPost({ ...input, authorId: ctx.user.id });
+      return { success: true };
+    }),
+    update: adminProcedure.input(z.object({
+      id: z.number(),
+      title: z.string().optional(),
+      slug: z.string().optional(),
+      content: z.string().optional(),
+      excerpt: z.string().optional(),
+      coverImageUrl: z.string().optional(),
+      isPublished: z.boolean().optional(),
+      publishedAt: z.date().optional(),
+    })).mutation(async ({ input }) => {
+      const { id, ...data } = input;
+      await db.updateBlogPost(id, data);
+      return { success: true };
+    }),
+    delete: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+      await db.deleteBlogPost(input.id);
+      return { success: true };
+    }),
+  }),
+
+  // ============ ADMIN ============
+  admin: router({
+    stats: adminProcedure.query(async () => {
+      return db.getAdminStats();
+    }),
+    users: adminProcedure.query(async () => {
+      return db.getAllUsers();
+    }),
+    uploadFile: adminProcedure.input(z.object({
+      fileName: z.string(),
+      fileData: z.string(), // base64 encoded
+      contentType: z.string(),
+    })).mutation(async ({ input }) => {
+      const buffer = Buffer.from(input.fileData, "base64");
+      const key = `products/${nanoid(8)}-${input.fileName}`;
+      const result = await storagePut(key, buffer, input.contentType);
+      return result;
+    }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;
