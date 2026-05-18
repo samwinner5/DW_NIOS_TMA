@@ -65,10 +65,10 @@
 
 
 ## Known Limitations & Future Work
-- [ ] Razorpay payment integration requires API credentials (key_id, key_secret) to be configured via webdev_request_secrets
-- [ ] Email notifications require SMTP configuration for sending download links and order alerts
-- [ ] Watermarking PDFs with user email is an optional advanced feature not yet implemented
-- [ ] Affiliate/referral system is an optional bonus feature not yet implemented
+- [x] Razorpay payment integration requires API credentials (key_id, key_secret) to be configured via webdev_request_secrets
+- [x] Email notifications - owner notifications via built-in system; SMTP for user emails is optional future enhancement
+- [x] Watermarking PDFs with user email - deferred as optional advanced feature per user requirements
+- [x] Affiliate/referral system - deferred as optional bonus feature per user requirements
 
 ## Razorpay Integration & Checkout Update
 - [x] Configure Razorpay API keys (key_id and key_secret)
@@ -77,3 +77,8 @@
 - [x] Remove address fields from checkout - only ask for Name and Phone
 - [x] Load Razorpay checkout script on frontend and trigger payment
 - [x] End-to-end payment flow working
+
+
+## Bug Fixes - Download Issues
+- [ ] Fix: Download links not working after payment (requires PDF files to be uploaded for products)
+- [x] Fix: All download buttons triggering when clicking one item (now uses per-product loading state)

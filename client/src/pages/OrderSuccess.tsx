@@ -6,22 +6,39 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { CheckCircle, Download, ArrowRight, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useState } from "react";
 
 export default function OrderSuccess() {
   const searchString = useSearch();
   const params = new URLSearchParams(searchString);
   const orderNumber = params.get("order") || "";
+  const [loadingProducts, setLoadingProducts] = useState<Set<number>>(new Set());
 
   const { data: order } = trpc.orders.byNumber.useQuery({ orderNumber }, { enabled: !!orderNumber });
   const { data: downloads } = trpc.downloads.myDownloads.useQuery();
+  const utils = trpc.useUtils();
 
   const getDownloadLink = trpc.downloads.getLink.useMutation({
     onSuccess: (data) => {
       window.open(data.url, "_blank");
       toast.success(`Download started! ${data.remainingDownloads} downloads remaining.`);
+      utils.downloads.myDownloads.invalidate();
     },
     onError: (e) => toast.error(e.message),
   });
+
+  const handleDownload = (productId: number) => {
+    setLoadingProducts(prev => new Set(Array.from(prev).concat(productId)));
+    getDownloadLink.mutate({ productId }, {
+      onSettled: () => {
+        setLoadingProducts(prev => {
+          const next = new Set(Array.from(prev));
+          next.delete(productId);
+          return next;
+        });
+      },
+    });
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
@@ -60,6 +77,7 @@ export default function OrderSuccess() {
                     <p className="text-sm font-semibold text-gray-700 mb-3">Your Downloads:</p>
                     {order.items.map((item: any) => {
                       const dl = downloads?.find(d => d.productId === item.productId);
+                      const isLoading = loadingProducts.has(item.productId);
                       return (
                         <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                           <div className="flex items-center gap-3">
@@ -75,10 +93,10 @@ export default function OrderSuccess() {
                             <Button
                               size="sm"
                               className="bg-[#1e3a8a] hover:bg-[#1e3a8a]/90 text-white"
-                              onClick={() => getDownloadLink.mutate({ productId: item.productId })}
-                              disabled={dl.downloadCount >= dl.maxDownloads || getDownloadLink.isPending}
+                              onClick={() => handleDownload(item.productId)}
+                              disabled={dl.downloadCount >= dl.maxDownloads || isLoading}
                             >
-                              {getDownloadLink.isPending ? (
+                              {isLoading ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
                               ) : dl.downloadCount >= dl.maxDownloads ? (
                                 "Limit Reached"

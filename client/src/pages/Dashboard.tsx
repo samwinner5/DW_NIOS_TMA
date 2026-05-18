@@ -12,23 +12,40 @@ import WhatsAppButton from "@/components/WhatsAppButton";
 import { toast } from "sonner";
 import { Package, Download, User, FileText, Loader2, Mail, Calendar, Shield } from "lucide-react";
 import { useParams } from "wouter";
+import { useState } from "react";
 
 export default function Dashboard() {
   const { user, isAuthenticated } = useAuth();
   const { tab } = useParams<{ tab?: string }>();
   const [, navigate] = useLocation();
+  const [loadingProducts, setLoadingProducts] = useState<Set<number>>(new Set());
   const activeTab = tab || "overview";
 
   const { data: orders } = trpc.orders.myOrders.useQuery(undefined, { enabled: isAuthenticated });
   const { data: downloads } = trpc.downloads.myDownloads.useQuery(undefined, { enabled: isAuthenticated });
+  const utils = trpc.useUtils();
 
   const getDownloadLink = trpc.downloads.getLink.useMutation({
     onSuccess: (data) => {
       window.open(data.url, "_blank");
       toast.success(`Download started! ${data.remainingDownloads} downloads remaining.`);
+      utils.downloads.myDownloads.invalidate();
     },
     onError: (e) => toast.error(e.message),
   });
+
+  const handleDownload = (productId: number) => {
+    setLoadingProducts(prev => new Set(Array.from(prev).concat(productId)));
+    getDownloadLink.mutate({ productId }, {
+      onSettled: () => {
+        setLoadingProducts(prev => {
+          const next = new Set(Array.from(prev));
+          next.delete(productId);
+          return next;
+        });
+      },
+    });
+  };
 
   if (!isAuthenticated) {
     return (
@@ -123,7 +140,7 @@ export default function Dashboard() {
                       <div key={order.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                         <div>
                           <p className="font-medium text-sm">{order.orderNumber}</p>
-                          <p className="text-xs text-gray-500">{new Date(order.createdAt).toLocaleDateString()} &middot; {order.items?.length ?? 0} items</p>
+                          <p className="text-xs text-gray-500">{new Date(order.createdAt).toLocaleDateString()} · {order.items?.length ?? 0} items</p>
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="font-bold text-[#1e3a8a]">₹{order.totalAmount}</span>
@@ -198,35 +215,38 @@ export default function Dashboard() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {downloads.map(dl => (
-                      <div key={dl.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                            <FileText className="w-5 h-5 text-[#1e3a8a]" />
+                    {downloads.map(dl => {
+                      const isLoading = loadingProducts.has(dl.productId);
+                      return (
+                        <div key={dl.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                              <FileText className="w-5 h-5 text-[#1e3a8a]" />
+                            </div>
+                            <div>
+                              <p className="font-medium text-sm">{dl.product?.title || "Study Material"}</p>
+                              <p className="text-xs text-gray-500">
+                                {dl.downloadCount}/{dl.maxDownloads} downloads used
+                              </p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="font-medium text-sm">{dl.product?.title || "Study Material"}</p>
-                            <p className="text-xs text-gray-500">
-                              {dl.downloadCount}/{dl.maxDownloads} downloads used
-                            </p>
-                          </div>
+                          <Button
+                            size="sm"
+                            className="bg-[#1e3a8a] hover:bg-[#1e3a8a]/90 text-white"
+                            onClick={() => handleDownload(dl.productId)}
+                            disabled={dl.downloadCount >= dl.maxDownloads || isLoading}
+                          >
+                            {isLoading ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : dl.downloadCount >= dl.maxDownloads ? (
+                              "Limit Reached"
+                            ) : (
+                              <><Download className="w-4 h-4 mr-1" /> Download</>
+                            )}
+                          </Button>
                         </div>
-                        <Button
-                          size="sm"
-                          className="bg-[#1e3a8a] hover:bg-[#1e3a8a]/90 text-white"
-                          onClick={() => getDownloadLink.mutate({ productId: dl.productId })}
-                          disabled={dl.downloadCount >= dl.maxDownloads || getDownloadLink.isPending}
-                        >
-                          {getDownloadLink.isPending ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : dl.downloadCount >= dl.maxDownloads ? (
-                            "Limit Reached"
-                          ) : (
-                            <><Download className="w-4 h-4 mr-1" /> Download</>
-                          )}
-                        </Button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -248,41 +268,28 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-2 text-gray-500 mb-1">
-                      <Mail className="w-4 h-4" />
-                      <span className="text-sm">Email</span>
+                <div className="space-y-3 border-t pt-6">
+                  <div className="flex items-center gap-3">
+                    <Mail className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-xs text-gray-500">Email</p>
+                      <p className="text-sm font-medium text-gray-900">{user?.email || "Not provided"}</p>
                     </div>
-                    <p className="font-medium text-gray-900">{user?.email || "Not provided"}</p>
                   </div>
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-2 text-gray-500 mb-1">
-                      <Shield className="w-4 h-4" />
-                      <span className="text-sm">Account Type</span>
+                  <div className="flex items-center gap-3">
+                    <Calendar className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-xs text-gray-500">Member Since</p>
+                      <p className="text-sm font-medium text-gray-900">{user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : "Unknown"}</p>
                     </div>
-                    <p className="font-medium text-gray-900 capitalize">{user?.role || "User"}</p>
                   </div>
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-2 text-gray-500 mb-1">
-                      <Calendar className="w-4 h-4" />
-                      <span className="text-sm">Member Since</span>
+                  <div className="flex items-center gap-3">
+                    <Shield className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-xs text-gray-500">Account Status</p>
+                      <p className="text-sm font-medium text-green-600">Active</p>
                     </div>
-                    <p className="font-medium text-gray-900">{user?.createdAt ? new Date(user.createdAt).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" }) : "N/A"}</p>
                   </div>
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-2 text-gray-500 mb-1">
-                      <Package className="w-4 h-4" />
-                      <span className="text-sm">Purchase Summary</span>
-                    </div>
-                    <p className="font-medium text-gray-900">{paidOrders.length} orders &middot; ₹{totalSpent.toLocaleString()}</p>
-                  </div>
-                </div>
-
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <p className="text-sm text-blue-800">
-                    Need help with your account? Contact us on WhatsApp at <a href="https://wa.me/917860213141" className="font-bold underline" target="_blank" rel="noopener noreferrer">7860213141</a> or email us at info@doonwinneracademy.com
-                  </p>
                 </div>
               </CardContent>
             </Card>
@@ -290,8 +297,8 @@ export default function Dashboard() {
         </Tabs>
       </div>
 
-      <Footer />
       <WhatsAppButton />
+      <Footer />
     </div>
   );
 }
