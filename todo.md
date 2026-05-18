@@ -69,3 +69,11 @@
 - [ ] Email notifications require SMTP configuration for sending download links and order alerts
 - [ ] Watermarking PDFs with user email is an optional advanced feature not yet implemented
 - [ ] Affiliate/referral system is an optional bonus feature not yet implemented
+
+## Razorpay Integration & Checkout Update
+- [x] Configure Razorpay API keys (key_id and key_secret)
+- [x] Implement Razorpay order creation on backend
+- [x] Implement Razorpay payment verification with signature check
+- [x] Remove address fields from checkout - only ask for Name and Phone
+- [x] Load Razorpay checkout script on frontend and trigger payment
+- [x] End-to-end payment flow working

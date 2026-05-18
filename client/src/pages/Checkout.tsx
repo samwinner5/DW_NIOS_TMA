@@ -11,13 +11,32 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { toast } from "sonner";
 import { useState, useMemo, useEffect } from "react";
-import { CheckCircle, CreditCard, MapPin, ShoppingCart, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { CheckCircle, CreditCard, User, ShoppingCart, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { BRAND_NAME } from "@shared/const";
+
+const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || "";
 
 const steps = [
   { id: 1, title: "Cart Review", icon: ShoppingCart },
-  { id: 2, title: "Address & Details", icon: MapPin },
+  { id: 2, title: "Your Details", icon: User },
   { id: 3, title: "Payment", icon: CreditCard },
 ];
+
+// Load Razorpay script
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (document.getElementById("razorpay-script")) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.id = "razorpay-script";
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
 
 export default function Checkout() {
   const { user, isAuthenticated } = useAuth();
@@ -28,13 +47,8 @@ export default function Checkout() {
 
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
-    customerName: user?.name || "",
-    customerEmail: user?.email || "",
+    customerName: "",
     customerPhone: "",
-    customerAddress: "",
-    customerCity: "",
-    customerState: "",
-    customerPincode: "",
   });
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -46,10 +60,14 @@ export default function Checkout() {
       setForm(prev => ({
         ...prev,
         customerName: prev.customerName || user.name || "",
-        customerEmail: prev.customerEmail || user.email || "",
       }));
     }
   }, [user]);
+
+  // Pre-load Razorpay script
+  useEffect(() => {
+    loadRazorpayScript();
+  }, []);
 
   const subtotal = useMemo(() => {
     return cartItems?.reduce((sum, item) => sum + Number(item.product?.price ?? 0) * (item.quantity || 1), 0) ?? 0;
@@ -69,19 +87,8 @@ export default function Checkout() {
 
   const createOrder = trpc.orders.create.useMutation({
     onSuccess: async (data) => {
-      // Simulate payment success (Razorpay integration placeholder)
-      try {
-        await confirmPayment.mutateAsync({
-          orderNumber: data.orderNumber,
-          razorpayPaymentId: `pay_simulated_${Date.now()}`,
-          paymentMethod: "simulated",
-        });
-        toast.success("Payment successful! Your materials are ready for download.");
-        navigate(`/order-success?order=${data.orderNumber}`);
-      } catch (e: any) {
-        toast.error("Payment confirmation failed: " + e.message);
-      }
-      setIsProcessing(false);
+      // Open Razorpay checkout
+      openRazorpayCheckout(data.razorpayOrderId, data.orderNumber, data.totalAmount);
     },
     onError: (e) => {
       toast.error(e.message);
@@ -89,7 +96,66 @@ export default function Checkout() {
     },
   });
 
-  const confirmPayment = trpc.orders.confirmPayment.useMutation();
+  const confirmPayment = trpc.orders.confirmPayment.useMutation({
+    onSuccess: () => {
+      toast.success("Payment successful! Your materials are ready for download.");
+      utils.cart.list.invalidate();
+    },
+    onError: (e) => {
+      toast.error("Payment verification failed: " + e.message);
+      setIsProcessing(false);
+    },
+  });
+
+  const openRazorpayCheckout = (razorpayOrderId: string, orderNumber: string, amount: number) => {
+    const options = {
+      key: RAZORPAY_KEY_ID,
+      amount: Math.round(amount * 100),
+      currency: "INR",
+      name: BRAND_NAME,
+      description: `Order: ${orderNumber}`,
+      order_id: razorpayOrderId,
+      handler: async function (response: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) {
+        // Verify payment on server
+        try {
+          await confirmPayment.mutateAsync({
+            orderNumber,
+            razorpayOrderId: response.razorpay_order_id,
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpaySignature: response.razorpay_signature,
+          });
+          navigate(`/order-success?order=${orderNumber}`);
+        } catch (e) {
+          // Error handled by mutation onError
+        }
+        setIsProcessing(false);
+      },
+      prefill: {
+        name: form.customerName,
+        email: user?.email || "",
+        contact: form.customerPhone,
+      },
+      notes: {
+        orderNumber,
+      },
+      theme: {
+        color: "#1e3a8a",
+      },
+      modal: {
+        ondismiss: function () {
+          setIsProcessing(false);
+          toast.info("Payment cancelled. You can try again.");
+        },
+      },
+    };
+
+    const rzp = new (window as any).Razorpay(options);
+    rzp.on("payment.failed", function (response: any) {
+      setIsProcessing(false);
+      toast.error("Payment failed: " + (response.error?.description || "Please try again"));
+    });
+    rzp.open();
+  };
 
   if (!isAuthenticated) {
     return (
@@ -120,14 +186,28 @@ export default function Checkout() {
     );
   }
 
-  const handleSubmit = () => {
-    if (!form.customerName || !form.customerEmail || !form.customerPhone || !form.customerAddress || !form.customerCity || !form.customerState || !form.customerPincode) {
-      toast.error("Please fill all required fields");
+  const handleSubmit = async () => {
+    if (!form.customerName || !form.customerPhone) {
+      toast.error("Please fill your name and phone number");
+      return;
+    }
+    if (form.customerPhone.length < 10) {
+      toast.error("Please enter a valid 10-digit phone number");
+      return;
+    }
+    if (!RAZORPAY_KEY_ID) {
+      toast.error("Payment gateway is not configured. Please contact support.");
+      return;
+    }
+    const scriptLoaded = await loadRazorpayScript();
+    if (!scriptLoaded || !(window as any).Razorpay) {
+      toast.error("Failed to load payment gateway. Please refresh and try again.");
       return;
     }
     setIsProcessing(true);
     createOrder.mutate({
-      ...form,
+      customerName: form.customerName,
+      customerPhone: form.customerPhone,
       couponCode: couponFromCart || undefined,
     });
   };
@@ -175,7 +255,7 @@ export default function Checkout() {
               </Card>
             )}
 
-            {/* Step 2: Address & Details */}
+            {/* Step 2: Name & Phone */}
             {step === 2 && (
               <Card>
                 <CardHeader><CardTitle>Your Details</CardTitle></CardHeader>
@@ -186,39 +266,22 @@ export default function Checkout() {
                       <Input value={form.customerName} onChange={e => setForm(p => ({ ...p, customerName: e.target.value }))} placeholder="Enter your full name" />
                     </div>
                     <div>
-                      <Label>Email *</Label>
-                      <Input type="email" value={form.customerEmail} onChange={e => setForm(p => ({ ...p, customerEmail: e.target.value }))} placeholder="your@email.com" />
-                    </div>
-                    <div>
-                      <Label>Phone *</Label>
-                      <Input value={form.customerPhone} onChange={e => setForm(p => ({ ...p, customerPhone: e.target.value }))} placeholder="10-digit mobile number" />
-                    </div>
-                    <div>
-                      <Label>Pincode *</Label>
-                      <Input value={form.customerPincode} onChange={e => setForm(p => ({ ...p, customerPincode: e.target.value }))} placeholder="6-digit pincode" />
+                      <Label>Phone Number *</Label>
+                      <Input value={form.customerPhone} onChange={e => setForm(p => ({ ...p, customerPhone: e.target.value }))} placeholder="10-digit mobile number" maxLength={10} />
                     </div>
                   </div>
-                  <div>
-                    <Label>Address *</Label>
-                    <Input value={form.customerAddress} onChange={e => setForm(p => ({ ...p, customerAddress: e.target.value }))} placeholder="Street address" />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <Label>City *</Label>
-                      <Input value={form.customerCity} onChange={e => setForm(p => ({ ...p, customerCity: e.target.value }))} placeholder="City" />
-                    </div>
-                    <div>
-                      <Label>State *</Label>
-                      <Input value={form.customerState} onChange={e => setForm(p => ({ ...p, customerState: e.target.value }))} placeholder="State" />
-                    </div>
-                  </div>
+                  <p className="text-sm text-gray-500">Your phone number will be used for order updates and WhatsApp support.</p>
                   <div className="flex justify-between pt-4">
                     <Button variant="outline" onClick={() => setStep(1)}>
                       <ArrowLeft className="w-4 h-4 mr-2" /> Back
                     </Button>
                     <Button onClick={() => {
-                      if (!form.customerName || !form.customerEmail || !form.customerPhone || !form.customerAddress || !form.customerCity || !form.customerState || !form.customerPincode) {
-                        toast.error("Please fill all required fields");
+                      if (!form.customerName || !form.customerPhone) {
+                        toast.error("Please fill your name and phone number");
+                        return;
+                      }
+                      if (form.customerPhone.length < 10) {
+                        toast.error("Please enter a valid 10-digit phone number");
                         return;
                       }
                       setStep(3);
@@ -236,17 +299,25 @@ export default function Checkout() {
                 <CardHeader><CardTitle>Payment</CardTitle></CardHeader>
                 <CardContent className="space-y-6">
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <h3 className="font-semibold text-[#1e3a8a] mb-2">Payment Information</h3>
+                    <h3 className="font-semibold text-[#1e3a8a] mb-2">Secure Payment via Razorpay</h3>
                     <p className="text-sm text-gray-600">
-                      Your payment will be processed securely. After successful payment, you'll get instant access to download your study materials from your dashboard.
+                      Click "Pay Now" to open the Razorpay payment gateway. You can pay using UPI, Debit/Credit Cards, or Net Banking. After successful payment, you'll get instant access to download your study materials.
                     </p>
                   </div>
 
-                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                    <h3 className="font-semibold text-yellow-800 mb-2">Razorpay Payment Gateway</h3>
-                    <p className="text-sm text-yellow-700">
-                      We accept UPI, Debit/Credit Cards, and Net Banking through Razorpay's secure payment gateway. Once the admin configures Razorpay keys, you'll be redirected to the payment page.
-                    </p>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="bg-gray-50 rounded-lg p-3 text-center">
+                      <div className="text-2xl mb-1">📱</div>
+                      <p className="text-xs font-medium text-gray-700">UPI</p>
+                    </div>
+                    <div className="bg-gray-50 rounded-lg p-3 text-center">
+                      <div className="text-2xl mb-1">💳</div>
+                      <p className="text-xs font-medium text-gray-700">Cards</p>
+                    </div>
+                    <div className="bg-gray-50 rounded-lg p-3 text-center">
+                      <div className="text-2xl mb-1">🏦</div>
+                      <p className="text-xs font-medium text-gray-700">Net Banking</p>
+                    </div>
                   </div>
 
                   <div className="flex justify-between pt-4">
@@ -255,14 +326,14 @@ export default function Checkout() {
                     </Button>
                     <Button
                       size="lg"
-                      className="bg-[#f59e0b] hover:bg-[#d97706] text-white font-semibold"
+                      className="bg-[#f59e0b] hover:bg-[#d97706] text-white font-semibold px-8"
                       onClick={handleSubmit}
                       disabled={isProcessing}
                     >
                       {isProcessing ? (
                         <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...</>
                       ) : (
-                        <>Pay ₹{total.toFixed(2)} <CreditCard className="w-4 h-4 ml-2" /></>
+                        <>Pay ₹{total.toFixed(0)} Now <CreditCard className="w-4 h-4 ml-2" /></>
                       )}
                     </Button>
                   </div>
@@ -296,7 +367,10 @@ export default function Checkout() {
                 <Separator />
                 <div className="flex justify-between font-bold text-lg">
                   <span>Total</span>
-                  <span className="text-[#1e3a8a]">₹{total.toFixed(2)}</span>
+                  <span className="text-[#1e3a8a]">₹{total.toFixed(0)}</span>
+                </div>
+                <div className="text-xs text-gray-400 text-center mt-2">
+                  Powered by Razorpay | 100% Secure
                 </div>
               </CardContent>
             </Card>

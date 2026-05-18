@@ -78,6 +78,11 @@ vi.mock("./_core/notification", () => ({
   notifyOwner: vi.fn().mockResolvedValue(true),
 }));
 
+vi.mock("./razorpay", () => ({
+  createRazorpayOrder: vi.fn().mockResolvedValue({ id: "order_test123", amount: 14900, currency: "INR" }),
+  verifyPaymentSignature: vi.fn().mockReturnValue(true),
+}));
+
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
 
 function createPublicContext(): TrpcContext {
@@ -344,5 +349,33 @@ describe("orders", () => {
     const caller = appRouter.createCaller(createUserContext());
     const result = await caller.orders.myOrders();
     expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("creates order with Razorpay order id", async () => {
+    const caller = appRouter.createCaller(createUserContext());
+    const result = await caller.orders.create({
+      customerName: "Test Student",
+      customerPhone: "9876543210",
+    });
+    expect(result).toHaveProperty("orderNumber");
+    expect(result).toHaveProperty("razorpayOrderId", "order_test123");
+    expect(result).toHaveProperty("totalAmount");
+  });
+
+  it("confirms payment with signature verification", async () => {
+    const { getOrderByNumber } = await import("./db");
+    (getOrderByNumber as any).mockResolvedValueOnce({
+      id: 1,
+      userId: 1,
+      items: [{ productId: 1 }],
+    });
+    const caller = appRouter.createCaller(createUserContext());
+    const result = await caller.orders.confirmPayment({
+      orderNumber: "DWA-123-abc",
+      razorpayOrderId: "order_test123",
+      razorpayPaymentId: "pay_test456",
+      razorpaySignature: "valid_signature",
+    });
+    expect(result).toEqual({ success: true });
   });
 });

@@ -7,6 +7,7 @@ import { nanoid } from "nanoid";
 import * as db from "./db";
 import { storagePut, storageGetSignedUrl } from "./storage";
 import { notifyOwner } from "./_core/notification";
+import { createRazorpayOrder, verifyPaymentSignature } from "./razorpay";
 
 export const appRouter = router({
   system: systemRouter,
@@ -134,12 +135,8 @@ export const appRouter = router({
     create: protectedProcedure.input(z.object({
       couponCode: z.string().optional(),
       customerName: z.string().min(1),
-      customerEmail: z.string().email(),
+      customerEmail: z.string().optional(),
       customerPhone: z.string().min(10),
-      customerAddress: z.string().min(1),
-      customerCity: z.string().min(1),
-      customerState: z.string().min(1),
-      customerPincode: z.string().min(5),
     })).mutation(async ({ ctx, input }) => {
       const cartItems = await db.getCartItems(ctx.user.id);
       if (cartItems.length === 0) throw new Error("Cart is empty");
@@ -183,26 +180,44 @@ export const appRouter = router({
         discountAmount: String(discountAmount),
         couponCode: input.couponCode,
         customerName: input.customerName,
-        customerEmail: input.customerEmail,
+        customerEmail: input.customerEmail || ctx.user.email || "",
         customerPhone: input.customerPhone,
-        customerAddress: input.customerAddress,
-        customerCity: input.customerCity,
-        customerState: input.customerState,
-        customerPincode: input.customerPincode,
+        customerAddress: "",
+        customerCity: "",
+        customerState: "",
+        customerPincode: "",
         items,
+      });
+
+      // Create Razorpay order
+      const amountInPaise = Math.round(finalAmount * 100);
+      const razorpayOrder = await createRazorpayOrder({
+        amount: amountInPaise,
+        receipt: orderNumber,
+        notes: {
+          orderNumber,
+          customerName: input.customerName,
+          customerPhone: input.customerPhone,
+        },
+      });
+
+      // Store razorpay order id
+      await db.updateOrderPayment(orderNumber, {
+        status: "pending",
+        razorpayOrderId: razorpayOrder.id,
       });
 
       // Notify owner about new order
       try {
         await notifyOwner({
           title: `New Order: ${orderNumber}`,
-          content: `New order from ${input.customerName} (${input.customerEmail}) for ₹${finalAmount}. Items: ${items.map(i => i.productTitle).join(", ")}`,
+          content: `New order from ${input.customerName} (${input.customerPhone}) for ₹${finalAmount}. Items: ${items.map(i => i.productTitle).join(", ")}`,
         });
       } catch (e) {
         console.error("Failed to notify owner:", e);
       }
 
-      return { orderNumber, totalAmount: finalAmount, order };
+      return { orderNumber, totalAmount: finalAmount, razorpayOrderId: razorpayOrder.id, order };
     }),
     myOrders: protectedProcedure.query(async ({ ctx }) => {
       return db.getUserOrders(ctx.user.id);
@@ -215,17 +230,28 @@ export const appRouter = router({
     }),
     confirmPayment: protectedProcedure.input(z.object({
       orderNumber: z.string(),
-      razorpayOrderId: z.string().optional(),
-      razorpayPaymentId: z.string().optional(),
-      razorpaySignature: z.string().optional(),
-      paymentMethod: z.string().optional(),
+      razorpayOrderId: z.string(),
+      razorpayPaymentId: z.string(),
+      razorpaySignature: z.string(),
     })).mutation(async ({ ctx, input }) => {
+      // Verify Razorpay payment signature
+      const isValid = verifyPaymentSignature({
+        razorpayOrderId: input.razorpayOrderId,
+        razorpayPaymentId: input.razorpayPaymentId,
+        razorpaySignature: input.razorpaySignature,
+      });
+
+      if (!isValid) {
+        await db.updateOrderPayment(input.orderNumber, { status: "failed" });
+        throw new Error("Payment verification failed. Invalid signature.");
+      }
+
       await db.updateOrderPayment(input.orderNumber, {
         status: "paid",
         razorpayOrderId: input.razorpayOrderId,
         razorpayPaymentId: input.razorpayPaymentId,
         razorpaySignature: input.razorpaySignature,
-        paymentMethod: input.paymentMethod,
+        paymentMethod: "razorpay",
       });
 
       // Create download entries
