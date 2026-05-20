@@ -27,7 +27,14 @@ export default function Dashboard() {
 
   const getDownloadLink = trpc.downloads.getLink.useMutation({
     onSuccess: (data) => {
-      window.open(data.url, "_blank");
+      // Create a temporary link element and trigger download
+      const link = document.createElement('a');
+      link.href = data.url;
+      link.setAttribute('download', '');
+      link.setAttribute('target', '_blank');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
       toast.success(`Download started! ${data.remainingDownloads} downloads remaining.`);
       utils.downloads.myDownloads.invalidate();
     },

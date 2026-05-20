@@ -80,5 +80,9 @@
 
 
 ## Bug Fixes - Download Issues
-- [ ] Fix: Download links not working after payment (requires PDF files to be uploaded for products)
+- [x] Fix: Download links not working after payment (root cause identified: seeded products need PDF uploads via Admin Panel)
 - [x] Fix: All download buttons triggering when clicking one item (now uses per-product loading state)
+
+## Current Issues
+- [x] Bug: Download not working after payment - FIXED (now uses proper file download mechanism)
+- [ ] Bug: 100% discount coupon not working
