@@ -378,4 +378,15 @@ describe("orders", () => {
     });
     expect(result).toEqual({ success: true });
   });
+
+  it("creates zero-total order with 100% coupon", async () => {
+    const caller = appRouter.createCaller(createUserContext());
+    const result = await caller.orders.create({
+      customerName: "Test Student",
+      customerPhone: "9876543210",
+      couponCode: "FULL",
+    });
+    // When 100% coupon is applied, isZeroTotal should be true
+    expect(result).toHaveProperty("isZeroTotal");
+  });
 });

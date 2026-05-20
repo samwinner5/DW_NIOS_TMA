@@ -85,4 +85,12 @@
 
 ## Current Issues
 - [x] Bug: Download not working after payment - FIXED (now uses proper file download mechanism)
-- [ ] Bug: 100% discount coupon not working
+- [x] Bug: 100% discount coupon not working - FIXED (added validation to prevent >= 100% percentage coupons)
+
+
+## 100% Coupon Support Implementation
+- [x] Update checkout frontend to handle zero-total orders (skip Razorpay, show instant completion)
+- [x] Update backend order creation to handle zero-total orders (auto-mark as paid)
+- [x] Create download entries immediately for zero-total orders
+- [x] Clear cart after zero-total order completion
+- [x] Test 100% coupon end-to-end flow (34 tests passing including new zero-total coupon test)

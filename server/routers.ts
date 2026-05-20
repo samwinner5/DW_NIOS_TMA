@@ -172,6 +172,7 @@ export const appRouter = router({
 
       const finalAmount = totalAmount - discountAmount;
       const orderNumber = `DWA-${Date.now()}-${nanoid(6)}`;
+      const isZeroTotal = finalAmount <= 0;
 
       const order = await db.createOrder({
         userId: ctx.user.id,
@@ -189,7 +190,35 @@ export const appRouter = router({
         items,
       });
 
-      // Create Razorpay order
+      // For zero-total orders, skip Razorpay and auto-complete
+      if (isZeroTotal) {
+        // Mark order as paid
+        await db.updateOrderPayment(orderNumber, {
+          status: "paid",
+          razorpayOrderId: "",
+        });
+
+        // Create download entries for all items
+        const productIds = items.map(item => {
+          const prod = cartItems.find(ci => ci.product?.title === item.productTitle);
+          return prod?.productId || 0;
+        }).filter(id => id > 0);
+        await db.createDownloadEntries(ctx.user.id, order.id, productIds);
+
+        // Notify owner
+        try {
+          await notifyOwner({
+            title: `New Order (100% Discount): ${orderNumber}`,
+            content: `New order from ${input.customerName} (${input.customerPhone}) for ₹0 (100% discount applied). Items: ${items.map(i => i.productTitle).join(", ")}`,
+          });
+        } catch (e) {
+          console.error("Failed to notify owner:", e);
+        }
+
+        return { orderNumber, totalAmount: finalAmount, razorpayOrderId: "", order, isZeroTotal: true };
+      }
+
+      // Create Razorpay order for paid orders
       const amountInPaise = Math.round(finalAmount * 100);
       const razorpayOrder = await createRazorpayOrder({
         amount: amountInPaise,
@@ -217,7 +246,7 @@ export const appRouter = router({
         console.error("Failed to notify owner:", e);
       }
 
-      return { orderNumber, totalAmount: finalAmount, razorpayOrderId: razorpayOrder.id, order };
+      return { orderNumber, totalAmount: finalAmount, razorpayOrderId: razorpayOrder.id, order, isZeroTotal: false };
     }),
     myOrders: protectedProcedure.query(async ({ ctx }) => {
       return db.getUserOrders(ctx.user.id);
@@ -336,6 +365,10 @@ export const appRouter = router({
       isActive: z.boolean().optional(),
       expiresAt: z.date().optional(),
     })).mutation(async ({ input }) => {
+      const discountVal = Number(input.discountValue);
+      if (input.discountType === "percentage" && discountVal >= 100) {
+        throw new Error("Percentage discount must be less than 100%");
+      }
       await db.createCoupon(input);
       return { success: true };
     }),
@@ -350,6 +383,12 @@ export const appRouter = router({
       expiresAt: z.date().optional(),
     })).mutation(async ({ input }) => {
       const { id, ...data } = input;
+      if (data.discountType === "percentage" && data.discountValue) {
+        const discountVal = Number(data.discountValue);
+        if (discountVal >= 100) {
+          throw new Error("Percentage discount must be less than 100%");
+        }
+      }
       await db.updateCoupon(id, data);
       return { success: true };
     }),

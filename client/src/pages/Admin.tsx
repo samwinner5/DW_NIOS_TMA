@@ -501,6 +501,11 @@ function AdminCoupons() {
               </div>
               <Button className="w-full bg-[#1e3a8a] text-white" onClick={() => {
                 if (!form.code || !form.discountValue) { toast.error("Fill required fields"); return; }
+                const discountVal = Number(form.discountValue);
+                if (form.discountType === "percentage" && discountVal >= 100) {
+                  toast.error("Percentage discount must be less than 100%");
+                  return;
+                }
                 if (editingId) updateCoupon.mutate({ id: editingId, ...form });
                 else createCoupon.mutate(form);
               }} disabled={createCoupon.isPending || updateCoupon.isPending}>

@@ -84,11 +84,20 @@ export default function Checkout() {
   }, [couponFromCart, subtotal]);
 
   const total = subtotal - couponDiscount;
+  const isZeroTotal = total <= 0;
 
   const createOrder = trpc.orders.create.useMutation({
     onSuccess: async (data) => {
-      // Open Razorpay checkout
-      openRazorpayCheckout(data.razorpayOrderId, data.orderNumber, data.totalAmount);
+      if (data.isZeroTotal) {
+        // For zero-total orders, skip Razorpay and go directly to success
+        toast.success("Order completed! Your materials are ready for download.");
+        // Clear cart for zero-total orders
+        utils.cart.list.invalidate();
+        navigate(`/order-success?order=${data.orderNumber}`);
+      } else {
+        // Open Razorpay checkout for paid orders
+        openRazorpayCheckout(data.razorpayOrderId, data.orderNumber, data.totalAmount);
+      }
     },
     onError: (e) => {
       toast.error(e.message);
@@ -195,16 +204,32 @@ export default function Checkout() {
       toast.error("Please enter a valid 10-digit phone number");
       return;
     }
+
+    setIsProcessing(true);
+
+    // For zero-total orders, skip Razorpay validation
+    if (isZeroTotal) {
+      createOrder.mutate({
+        customerName: form.customerName,
+        customerPhone: form.customerPhone,
+        couponCode: couponFromCart || undefined,
+      });
+      return;
+    }
+
+    // For paid orders, validate Razorpay
     if (!RAZORPAY_KEY_ID) {
       toast.error("Payment gateway is not configured. Please contact support.");
+      setIsProcessing(false);
       return;
     }
     const scriptLoaded = await loadRazorpayScript();
     if (!scriptLoaded || !(window as any).Razorpay) {
       toast.error("Failed to load payment gateway. Please refresh and try again.");
+      setIsProcessing(false);
       return;
     }
-    setIsProcessing(true);
+
     createOrder.mutate({
       customerName: form.customerName,
       customerPhone: form.customerPhone,
@@ -298,27 +323,38 @@ export default function Checkout() {
               <Card>
                 <CardHeader><CardTitle>Payment</CardTitle></CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <h3 className="font-semibold text-[#1e3a8a] mb-2">Secure Payment via Razorpay</h3>
-                    <p className="text-sm text-gray-600">
-                      Click "Pay Now" to open the Razorpay payment gateway. You can pay using UPI, Debit/Credit Cards, or Net Banking. After successful payment, you'll get instant access to download your study materials.
-                    </p>
-                  </div>
+                  {isZeroTotal ? (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                      <h3 className="font-semibold text-green-700 mb-2">✓ 100% Discount Applied</h3>
+                      <p className="text-sm text-gray-600">
+                        Your order total is ₹0 due to the applied coupon. Click "Complete Order" to finalize your purchase and get instant access to download your study materials.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <h3 className="font-semibold text-[#1e3a8a] mb-2">Secure Payment via Razorpay</h3>
+                      <p className="text-sm text-gray-600">
+                        Click "Pay Now" to open the Razorpay payment gateway. You can pay using UPI, Debit/Credit Cards, or Net Banking. After successful payment, you'll get instant access to download your study materials.
+                      </p>
+                    </div>
+                  )}
 
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="bg-gray-50 rounded-lg p-3 text-center">
-                      <div className="text-2xl mb-1">📱</div>
-                      <p className="text-xs font-medium text-gray-700">UPI</p>
+                  {!isZeroTotal && (
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="bg-gray-50 rounded-lg p-3 text-center">
+                        <div className="text-2xl mb-1">📱</div>
+                        <p className="text-xs font-medium text-gray-700">UPI</p>
+                      </div>
+                      <div className="bg-gray-50 rounded-lg p-3 text-center">
+                        <div className="text-2xl mb-1">💳</div>
+                        <p className="text-xs font-medium text-gray-700">Cards</p>
+                      </div>
+                      <div className="bg-gray-50 rounded-lg p-3 text-center">
+                        <div className="text-2xl mb-1">🏦</div>
+                        <p className="text-xs font-medium text-gray-700">Net Banking</p>
+                      </div>
                     </div>
-                    <div className="bg-gray-50 rounded-lg p-3 text-center">
-                      <div className="text-2xl mb-1">💳</div>
-                      <p className="text-xs font-medium text-gray-700">Cards</p>
-                    </div>
-                    <div className="bg-gray-50 rounded-lg p-3 text-center">
-                      <div className="text-2xl mb-1">🏦</div>
-                      <p className="text-xs font-medium text-gray-700">Net Banking</p>
-                    </div>
-                  </div>
+                  )}
 
                   <div className="flex justify-between pt-4">
                     <Button variant="outline" onClick={() => setStep(2)}>
@@ -326,12 +362,14 @@ export default function Checkout() {
                     </Button>
                     <Button
                       size="lg"
-                      className="bg-[#f59e0b] hover:bg-[#d97706] text-white font-semibold px-8"
+                      className={isZeroTotal ? "bg-green-600 hover:bg-green-700 text-white font-semibold px-8" : "bg-[#f59e0b] hover:bg-[#d97706] text-white font-semibold px-8"}
                       onClick={handleSubmit}
                       disabled={isProcessing}
                     >
                       {isProcessing ? (
                         <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Processing...</>
+                      ) : isZeroTotal ? (
+                        <>Complete Order <CheckCircle className="w-4 h-4 ml-2" /></>
                       ) : (
                         <>Pay ₹{total.toFixed(0)} Now <CreditCard className="w-4 h-4 ml-2" /></>
                       )}
@@ -367,10 +405,10 @@ export default function Checkout() {
                 <Separator />
                 <div className="flex justify-between font-bold text-lg">
                   <span>Total</span>
-                  <span className="text-[#1e3a8a]">₹{total.toFixed(0)}</span>
+                  <span className={isZeroTotal ? "text-green-600" : "text-[#1e3a8a]"}>₹{Math.max(total, 0).toFixed(0)}</span>
                 </div>
                 <div className="text-xs text-gray-400 text-center mt-2">
-                  Powered by Razorpay | 100% Secure
+                  {isZeroTotal ? "100% Discount Applied" : "Powered by Razorpay | 100% Secure"}
                 </div>
               </CardContent>
             </Card>
