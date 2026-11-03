@@ -136,10 +136,21 @@ export const appRouter = router({
       couponCode: z.string().optional(),
       customerName: z.string().min(1),
       customerEmail: z.string().optional(),
-      customerPhone: z.string().min(10),
+      customerPhone: z.string().trim().min(10).max(20),
     })).mutation(async ({ ctx, input }) => {
       const cartItems = await db.getCartItems(ctx.user.id);
       if (cartItems.length === 0) throw new Error("Cart is empty");
+
+      // Accept common Indian formatting such as +91 98765 43210, but store one
+      // canonical ten-digit value in both the order and the user's profile.
+      const phoneDigits = input.customerPhone.replace(/\D/g, "");
+      const customerPhone = phoneDigits.length === 12 && phoneDigits.startsWith("91")
+        ? phoneDigits.slice(2)
+        : phoneDigits;
+      if (customerPhone.length !== 10) {
+        throw new Error("Please enter a valid 10-digit phone number");
+      }
+      await db.updateUserPhone(ctx.user.id, customerPhone);
 
       let totalAmount = 0;
       const items = cartItems.map(item => {
@@ -182,7 +193,7 @@ export const appRouter = router({
         couponCode: input.couponCode,
         customerName: input.customerName,
         customerEmail: input.customerEmail || ctx.user.email || "",
-        customerPhone: input.customerPhone,
+        customerPhone,
         customerAddress: "",
         customerCity: "",
         customerState: "",
@@ -226,7 +237,7 @@ export const appRouter = router({
         notes: {
           orderNumber,
           customerName: input.customerName,
-          customerPhone: input.customerPhone,
+          customerPhone,
         },
       });
 
@@ -240,7 +251,7 @@ export const appRouter = router({
       try {
         await notifyOwner({
           title: `New Order: ${orderNumber}`,
-          content: `New order from ${input.customerName} (${input.customerPhone}) for ₹${finalAmount}. Items: ${items.map(i => i.productTitle).join(", ")}`,
+          content: `New order from ${input.customerName} (${customerPhone}) for ₹${finalAmount}. Items: ${items.map(i => i.productTitle).join(", ")}`,
         });
       } catch (e) {
         console.error("Failed to notify owner:", e);

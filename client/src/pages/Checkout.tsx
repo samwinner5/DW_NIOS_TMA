@@ -60,6 +60,7 @@ export default function Checkout() {
       setForm(prev => ({
         ...prev,
         customerName: prev.customerName || user.name || "",
+        customerPhone: prev.customerPhone || user.phone || "",
       }));
     }
   }, [user]);
@@ -292,7 +293,15 @@ export default function Checkout() {
                     </div>
                     <div>
                       <Label>Phone Number *</Label>
-                      <Input value={form.customerPhone} onChange={e => setForm(p => ({ ...p, customerPhone: e.target.value }))} placeholder="10-digit mobile number" maxLength={10} />
+                      <Input
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel"
+                        value={form.customerPhone}
+                        onChange={e => setForm(p => ({ ...p, customerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
+                        placeholder="10-digit mobile number"
+                        maxLength={10}
+                      />
                     </div>
                   </div>
                   <p className="text-sm text-gray-500">Your phone number will be used for order updates and WhatsApp support.</p>

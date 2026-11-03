@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
+import * as db from "./db";
 
 // Mock db module
 vi.mock("./db", () => ({
@@ -50,6 +51,7 @@ vi.mock("./db", () => ({
   getDownloadEntry: vi.fn().mockResolvedValue(null),
   getAdminStats: vi.fn().mockResolvedValue({ totalProducts: 72, totalOrders: 10, totalUsers: 50, totalRevenue: "5000.00" }),
   getAllUsers: vi.fn().mockResolvedValue([]),
+  updateUserPhone: vi.fn().mockResolvedValue(undefined),
   getAllCoupons: vi.fn().mockResolvedValue([]),
   getAllBlogPosts: vi.fn().mockResolvedValue([]),
   getAllOrders: vi.fn().mockResolvedValue([]),
@@ -360,6 +362,19 @@ describe("orders", () => {
     expect(result).toHaveProperty("orderNumber");
     expect(result).toHaveProperty("razorpayOrderId", "order_test123");
     expect(result).toHaveProperty("totalAmount");
+  });
+
+  it("normalizes and persists the checkout phone on the user and order", async () => {
+    const caller = appRouter.createCaller(createUserContext());
+    await caller.orders.create({
+      customerName: "Test Student",
+      customerPhone: "+91 98765 43210",
+    });
+
+    expect(db.updateUserPhone).toHaveBeenLastCalledWith(1, "9876543210");
+    expect(db.createOrder).toHaveBeenLastCalledWith(expect.objectContaining({
+      customerPhone: "9876543210",
+    }));
   });
 
   it("confirms payment with signature verification", async () => {

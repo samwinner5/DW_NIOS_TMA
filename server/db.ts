@@ -64,6 +64,12 @@ export async function getAllUsers() {
   return db.select().from(users).orderBy(desc(users.createdAt));
 }
 
+export async function updateUserPhone(userId: number, phone: string) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.update(users).set({ phone }).where(eq(users.id, userId));
+}
+
 // ============ CATEGORY HELPERS ============
 export async function getAllCategories() {
   const db = await getDb();
