@@ -85,10 +85,14 @@ export default function ProductDetail() {
             <Card className="overflow-hidden border-gray-100">
               <CardContent className="p-0">
                 <div className="relative h-80 lg:h-[450px] bg-gradient-to-br from-blue-50 via-blue-100 to-white flex items-center justify-center">
-                  <div className="text-center">
-                    <FileText className="w-24 h-24 text-[#1e3a8a]/20 mx-auto mb-4" />
-                    <p className="text-[#1e3a8a]/40 font-medium">PDF Study Material</p>
-                  </div>
+                  {product.thumbnailUrl ? (
+                    <img src={product.thumbnailUrl} alt={`${product.title} thumbnail`} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="text-center">
+                      <FileText className="w-24 h-24 text-[#1e3a8a]/20 mx-auto mb-4" />
+                      <p className="text-[#1e3a8a]/40 font-medium">PDF Study Material</p>
+                    </div>
+                  )}
                   {discount > 0 && (
                     <Badge className="absolute top-4 right-4 bg-red-500 text-white border-0 text-sm px-3 py-1">
                       {discount}% OFF

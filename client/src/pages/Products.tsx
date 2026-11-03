@@ -165,7 +165,11 @@ export default function Products() {
                     <CardContent className="p-4 flex flex-col flex-1">
                       <Link href={`/product/${product.slug}`}>
                         <div className="relative h-36 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg mb-3 flex items-center justify-center cursor-pointer overflow-hidden">
-                          <FileText className="w-10 h-10 text-[#1e3a8a]/30" />
+                          {product.thumbnailUrl ? (
+                            <img src={product.thumbnailUrl} alt={`${product.title} thumbnail`} className="h-full w-full object-cover" />
+                          ) : (
+                            <FileText className="w-10 h-10 text-[#1e3a8a]/30" />
+                          )}
                           <div className="absolute top-2 left-2 flex gap-1">
                             <Badge variant="secondary" className="text-[10px] bg-[#1e3a8a] text-white border-0">{product.classLevel}</Badge>
                             <Badge variant="secondary" className="text-[10px] bg-[#f59e0b] text-white border-0">{product.materialType}</Badge>

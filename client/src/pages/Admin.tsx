@@ -29,12 +29,12 @@ function slugify(text: string) {
 const defaultProductForm = {
   title: "", description: "", price: "", originalPrice: "", classLevel: "10th" as "10th" | "12th",
   subject: "", materialType: "TMA" as any, categoryId: 1, isFeatured: false, isActive: true,
-  downloadLimit: 5, fileKey: "", fileUrl: "",
+  downloadLimit: 5, fileKey: "", fileUrl: "", thumbnailUrl: "",
 };
 
 export default function Admin() {
   const { user, isAuthenticated } = useAuth();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get("tab") || "dashboard");
 
   if (!isAuthenticated || user?.role !== "admin") {
     return (
@@ -111,11 +111,13 @@ function AdminDashboard() {
 function AdminProducts() {
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.products.list.useQuery({ limit: 200 });
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(() => new URLSearchParams(window.location.search).get("add") === "1");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState({ ...defaultProductForm });
   const [uploading, setUploading] = useState(false);
+  const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
   const createProduct = trpc.products.create.useMutation({
     onSuccess: () => { toast.success("Product created!"); utils.products.list.invalidate(); resetForm(); },
@@ -142,7 +144,7 @@ function AdminProducts() {
       originalPrice: p.originalPrice ? String(p.originalPrice) : "",
       classLevel: p.classLevel, subject: p.subject, materialType: p.materialType,
       categoryId: p.categoryId, isFeatured: p.isFeatured ?? false, isActive: p.isActive ?? true,
-      downloadLimit: p.downloadLimit ?? 5, fileKey: p.fileKey || "", fileUrl: p.fileUrl || "",
+      downloadLimit: p.downloadLimit ?? 5, fileKey: p.fileKey || "", fileUrl: p.fileUrl || "", thumbnailUrl: p.thumbnailUrl || "",
     });
     setEditingId(p.id);
     setShowForm(true);
@@ -171,6 +173,35 @@ function AdminProducts() {
     }
   };
 
+  const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("Please select an image file"); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("Thumbnail must be under 5MB"); return; }
+    setUploadingThumbnail(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const base64 = (reader.result as string).split(",")[1];
+          const result = await uploadFile.mutateAsync({
+            fileName: file.name, fileData: base64, contentType: file.type,
+          });
+          setForm(prev => ({ ...prev, thumbnailUrl: result.url }));
+          toast.success("Thumbnail uploaded successfully!");
+        } catch (err: any) {
+          toast.error("Thumbnail upload failed: " + err.message);
+        } finally {
+          setUploadingThumbnail(false);
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (err: any) {
+      toast.error("Thumbnail upload failed: " + err.message);
+      setUploadingThumbnail(false);
+    }
+  };
+
   const handleSubmit = () => {
     if (!form.title || !form.price || !form.subject) { toast.error("Fill required fields"); return; }
     const catId = form.materialType === "TMA" ? 1 : form.materialType === "Solved Papers" ? 2 : form.materialType === "Guess Papers" ? 3 : 4;
@@ -185,6 +216,7 @@ function AdminProducts() {
   };
 
   const subjects = form.classLevel === "10th" ? CLASS_10_SUBJECTS : CLASS_12_SUBJECTS;
+  const isCustomSubject = !!form.subject && !subjects.includes(form.subject as never);
 
   return (
     <div>
@@ -216,10 +248,21 @@ function AdminProducts() {
                 </div>
                 <div>
                   <Label>Subject *</Label>
-                  <Select value={form.subject} onValueChange={v => setForm(p => ({ ...p, subject: v }))}>
-                    <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                    <SelectContent>{subjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                  <Select value={isCustomSubject ? "__custom__" : form.subject} onValueChange={v => setForm(p => ({ ...p, subject: v === "__custom__" ? "" : v }))}>
+                    <SelectTrigger><SelectValue placeholder="Select or add subject" /></SelectTrigger>
+                    <SelectContent>
+                      {subjects.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                      <SelectItem value="__custom__">Other / Add new subject</SelectItem>
+                    </SelectContent>
                   </Select>
+                  {(isCustomSubject || form.subject === "") && (
+                    <Input
+                      className="mt-2"
+                      value={isCustomSubject ? form.subject : ""}
+                      onChange={e => setForm(p => ({ ...p, subject: e.target.value }))}
+                      placeholder="Enter subject name"
+                    />
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -257,6 +300,30 @@ function AdminProducts() {
                 )}
               </div>
 
+              {/* Thumbnail Upload */}
+              <div className="border-2 border-dashed border-gray-200 rounded-lg p-4">
+                <Label className="mb-2 block">Product Thumbnail</Label>
+                {form.thumbnailUrl ? (
+                  <div className="flex items-center gap-3 bg-blue-50 p-2 rounded">
+                    <img src={form.thumbnailUrl} alt="Product thumbnail preview" className="w-16 h-16 rounded object-cover border border-blue-100" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-blue-700 font-medium">Thumbnail ready</p>
+                      <p className="text-xs text-gray-500 truncate">Shown on product cards and details</p>
+                    </div>
+                    <Button size="sm" variant="ghost" className="text-red-500 h-7" onClick={() => setForm(p => ({ ...p, thumbnailUrl: "" }))}>Remove</Button>
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    <input ref={thumbnailInputRef} type="file" accept="image/*" className="hidden" onChange={handleThumbnailUpload} />
+                    <Button variant="outline" onClick={() => thumbnailInputRef.current?.click()} disabled={uploadingThumbnail} className="gap-2">
+                      {uploadingThumbnail ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      {uploadingThumbnail ? "Uploading..." : "Upload Thumbnail"}
+                    </Button>
+                    <p className="text-xs text-gray-400 mt-1">JPG, PNG or WebP, max 5MB</p>
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center gap-6">
                 <div className="flex items-center gap-2">
                   <Switch checked={form.isFeatured} onCheckedChange={v => setForm(p => ({ ...p, isFeatured: v }))} />
@@ -288,6 +355,7 @@ function AdminProducts() {
                   <TableHead>Type</TableHead>
                   <TableHead>Price</TableHead>
                   <TableHead>File</TableHead>
+                  <TableHead>Thumbnail</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
@@ -303,6 +371,13 @@ function AdminProducts() {
                     <TableCell>
                       {p.fileKey ? (
                         <Badge className="bg-green-100 text-green-700 border-0 text-xs"><FileText className="w-3 h-3 mr-1" />PDF</Badge>
+                      ) : (
+                        <Badge className="bg-gray-100 text-gray-500 border-0 text-xs">None</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {p.thumbnailUrl ? (
+                        <img src={p.thumbnailUrl} alt="" className="w-10 h-10 rounded object-cover" />
                       ) : (
                         <Badge className="bg-gray-100 text-gray-500 border-0 text-xs">None</Badge>
                       )}
@@ -324,7 +399,7 @@ function AdminProducts() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {isLoading && <TableRow><TableCell colSpan={8} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>}
+                {isLoading && <TableRow><TableCell colSpan={9} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
