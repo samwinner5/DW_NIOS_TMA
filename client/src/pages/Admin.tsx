@@ -319,7 +319,7 @@ function AdminProducts() {
                       {uploadingThumbnail ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                       {uploadingThumbnail ? "Uploading..." : "Upload Thumbnail"}
                     </Button>
-                    <p className="text-xs text-gray-400 mt-1">JPG, PNG or WebP, max 5MB</p>
+                    <p className="text-xs text-gray-400 mt-1">Recommended: 1600 × 900 px (16:9). Minimum 1280 × 720 px. JPG, PNG or WebP, max 5MB.</p>
                   </div>
                 )}
               </div>

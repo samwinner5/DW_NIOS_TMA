@@ -144,7 +144,7 @@ export default function Products() {
                 {Array.from({ length: 6 }).map((_, i) => (
                   <Card key={i} className="animate-pulse">
                     <CardContent className="p-4">
-                      <div className="h-36 bg-gray-200 rounded-lg mb-3" />
+                      <div className="aspect-video bg-gray-200 rounded-lg mb-3" />
                       <div className="h-4 bg-gray-200 rounded mb-2" />
                       <div className="h-3 bg-gray-200 rounded w-2/3" />
                     </CardContent>
@@ -164,7 +164,7 @@ export default function Products() {
                   <Card key={product.id} className="group hover:shadow-lg transition-all duration-300 border-gray-100 h-full flex flex-col">
                     <CardContent className="p-4 flex flex-col flex-1">
                       <Link href={`/product/${product.slug}`}>
-                        <div className="relative h-36 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg mb-3 flex items-center justify-center cursor-pointer overflow-hidden">
+                      <div className="relative aspect-video bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg mb-3 flex items-center justify-center cursor-pointer overflow-hidden">
                           {product.thumbnailUrl ? (
                             <img src={product.thumbnailUrl} alt={`${product.title} thumbnail`} className="h-full w-full object-cover" />
                           ) : (

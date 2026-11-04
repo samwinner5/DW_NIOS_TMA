@@ -84,7 +84,7 @@ export default function ProductDetail() {
           <div>
             <Card className="overflow-hidden border-gray-100">
               <CardContent className="p-0">
-                <div className="relative h-80 lg:h-[450px] bg-gradient-to-br from-blue-50 via-blue-100 to-white flex items-center justify-center">
+                <div className="relative aspect-video bg-gradient-to-br from-blue-50 via-blue-100 to-white flex items-center justify-center">
                   {product.thumbnailUrl ? (
                     <img src={product.thumbnailUrl} alt={`${product.title} thumbnail`} className="h-full w-full object-cover" />
                   ) : (
