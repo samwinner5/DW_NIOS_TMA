@@ -1,9 +1,7 @@
 
 
-## Product Subject and Thumbnail Improvements
-- [x] Allow admins to enter a subject not present in the preset subject list
-- [x] Add a separate product thumbnail upload field in the admin product form
-- [x] Save thumbnail metadata and show thumbnails in product cards/details where appropriate
-- [x] Add validation and clear upload/remove states
-- [x] Run TypeScript checks, tests, and production build
-- [x] Visually verify the admin product form and storefront cards
+## WhatsApp Number and Sample Thumbnail Update
+- [x] Change the shared admission/WhatsApp number to 8874042453
+- [x] Create a clear branded sample thumbnail for one existing product
+- [x] Upload and attach the thumbnail to a seeded product record
+- [x] Run checks and verify the number and thumbnail render correctly

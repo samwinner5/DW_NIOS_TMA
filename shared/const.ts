@@ -22,5 +22,5 @@ export const MATERIAL_TYPES = [
 
 export const CLASS_LEVELS = ["10th", "12th"] as const;
 
-export const WHATSAPP_NUMBER = "7860213141";
+export const WHATSAPP_NUMBER = "8874042453";
 export const BRAND_NAME = "Doon Winner Academy";
