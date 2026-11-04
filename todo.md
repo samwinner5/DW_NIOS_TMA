@@ -1,7 +1,8 @@
 
 
-## Responsive Thumbnail Layout Update
-- [x] Use a consistent responsive 16:9 frame on homepage, catalog, and product detail thumbnails
-- [x] Match loading placeholders to the 16:9 frame
-- [x] Add recommended upload guidance: 1600 x 900 px, minimum 1280 x 720 px, max 5MB
-- [x] Run TypeScript checks, tests, and visual verification
+## Class Navigation and Contact Page Fix
+- [x] Make Class 10th and Class 12th navbar links directly clickable
+- [x] Synchronize product filters when the URL class query changes
+- [x] Update Contact page address to Near SBI Bank, Fazilnagar, Kushinagar, Uttar Pradesh, 274401
+- [x] Replace remaining outdated homepage WhatsApp links
+- [x] Verify both class clicks, Contact page, tests, TypeScript, and production build

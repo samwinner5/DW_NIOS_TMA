@@ -60,10 +60,8 @@ export default function Navbar() {
           {/* Desktop nav */}
           <nav className="hidden lg:flex items-center gap-1">
             {navLinks.map(link => (
-              <Link key={link.href} href={link.href}>
-                <Button variant="ghost" size="sm" className={`text-sm font-medium ${location === link.href ? "text-[#1e3a8a] bg-blue-50" : "text-gray-700 hover:text-[#1e3a8a]"}`}>
-                  {link.label}
-                </Button>
+              <Link key={link.href} href={link.href} className={`inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-medium transition-colors ${location === link.href ? "text-[#1e3a8a] bg-blue-50" : "text-gray-700 hover:text-[#1e3a8a] hover:bg-blue-50"}`}>
+                {link.label}
               </Link>
             ))}
           </nav>
@@ -147,10 +145,8 @@ export default function Navbar() {
                 </div>
                 <nav className="p-4 flex flex-col gap-1">
                   {navLinks.map(link => (
-                    <Link key={link.href} href={link.href} onClick={() => setMobileOpen(false)}>
-                      <Button variant="ghost" className="w-full justify-start text-gray-700 hover:text-[#1e3a8a] hover:bg-blue-50">
-                        {link.label}
-                      </Button>
+                    <Link key={link.href} href={link.href} onClick={() => setMobileOpen(false)} className="w-full rounded-md px-3 py-2 text-left text-gray-700 hover:text-[#1e3a8a] hover:bg-blue-50">
+                      {link.label}
                     </Link>
                   ))}
                 </nav>

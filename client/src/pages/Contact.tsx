@@ -85,7 +85,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900">Address</h3>
-                  <p className="text-gray-600">Dehradun, Uttarakhand, India</p>
+                  <p className="text-gray-600">Near SBI Bank, Fazilnagar, Kushinagar, Uttar Pradesh, 274401</p>
                 </div>
               </div>
             </div>

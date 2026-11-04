@@ -11,7 +11,7 @@ import {
   BookOpen, GraduationCap, FileText, Award, ShieldCheck,
   Clock, Download, Star, ArrowRight, CheckCircle, Users, Headphones
 } from "lucide-react";
-import { BRAND_NAME } from "@shared/const";
+import { BRAND_NAME, WHATSAPP_NUMBER } from "@shared/const";
 
 const HERO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663377862192/8rKExfVtSPqss4UTTe4kWC/hero-banner-Qf3XKHGmrXUjD6Pm2LUgqu.webp";
 
@@ -79,7 +79,7 @@ export default function Home() {
           <p className="text-white font-semibold text-lg">
             Struggling with NIOS Admission? We're Here to Help!
           </p>
-          <a href={`https://wa.me/917860213141?text=Hi%2C%20I%20need%20help%20with%20NIOS%20Admission`} target="_blank" rel="noopener noreferrer">
+          <a href={`https://wa.me/91${WHATSAPP_NUMBER}?text=Hi%2C%20I%20need%20help%20with%20NIOS%20Admission`} target="_blank" rel="noopener noreferrer">
             <Button className="bg-[#f59e0b] hover:bg-[#d97706] text-white font-semibold">
               Consult Now
             </Button>
@@ -254,7 +254,7 @@ export default function Home() {
                 Browse Materials <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </Link>
-            <a href={`https://wa.me/917860213141`} target="_blank" rel="noopener noreferrer">
+            <a href={`https://wa.me/91${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer">
               <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 font-semibold text-base px-8">
                 WhatsApp Us
               </Button>

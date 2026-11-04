@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,14 +14,32 @@ import { CLASS_10_SUBJECTS, CLASS_12_SUBJECTS, MATERIAL_TYPES, CLASS_LEVELS } fr
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 
+function getMaterialType(params: URLSearchParams) {
+  const explicitType = params.get("type");
+  if (explicitType) return explicitType;
+  const category = params.get("category");
+  if (category === "tma") return "TMA";
+  if (category === "solved-papers") return "Solved Papers";
+  if (category === "guess-papers") return "Guess Papers";
+  if (category === "study-materials") return "Notes";
+  return "";
+}
+
 export default function Products() {
   const searchString = useSearch();
-  const params = new URLSearchParams(searchString);
+  const params = useMemo(() => new URLSearchParams(searchString), [searchString]);
 
   const [classFilter, setClassFilter] = useState(params.get("class") || "");
   const [subjectFilter, setSubjectFilter] = useState(params.get("subject") || "");
-  const [typeFilter, setTypeFilter] = useState(params.get("type") || params.get("category") === "tma" ? "TMA" : params.get("category") === "solved-papers" ? "Solved Papers" : params.get("category") === "guess-papers" ? "Guess Papers" : params.get("category") === "study-materials" ? "Notes" : "");
+  const [typeFilter, setTypeFilter] = useState(getMaterialType(params));
   const [searchQuery, setSearchQuery] = useState(params.get("search") || "");
+
+  useEffect(() => {
+    setClassFilter(params.get("class") || "");
+    setSubjectFilter(params.get("subject") || "");
+    setTypeFilter(getMaterialType(params));
+    setSearchQuery(params.get("search") || "");
+  }, [params]);
 
   const { isAuthenticated } = useAuth();
   const addToCart = trpc.cart.add.useMutation({
