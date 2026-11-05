@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { BRAND_NAME, WHATSAPP_NUMBER } from "@shared/const";
 
-const HERO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663377862192/8rKExfVtSPqss4UTTe4kWC/hero-banner-Qf3XKHGmrXUjD6Pm2LUgqu.webp";
+const HERO_URL = "/manus-storage/doon-winner-hero-students-2026_1ba835c9.webp";
 
 const categoryCards = [
   { title: "TMA", subtitle: "Tutor Marked Assignments", icon: FileText, desc: "Complete solved TMAs for all subjects", slug: "tma", color: "bg-blue-50 text-blue-700" },
@@ -41,23 +41,23 @@ export default function Home() {
       {/* Hero Section */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0">
-          <img src={HERO_URL} alt="Students studying" className="w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#1e3a8a]/90 via-[#1e3a8a]/70 to-[#1e3a8a]/40" />
+          <img src={HERO_URL} alt="Young students studying together" className="w-full h-full object-cover object-center" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#102e78]/95 via-[#1e3a8a]/72 to-[#1e3a8a]/15" />
         </div>
-        <div className="container relative py-16 md:py-24 lg:py-32">
-          <div className="max-w-2xl">
-            <Badge className="bg-[#f59e0b] text-white border-0 mb-4 text-sm px-3 py-1">
+        <div className="container relative min-h-[520px] md:min-h-[600px] flex items-center py-20 md:py-24 lg:py-28">
+          <div className="max-w-xl lg:max-w-2xl">
+            <Badge className="bg-[#f59e0b] text-white border-0 mb-5 text-sm px-3 py-1">
               NIOS Class 10th & 12th
             </Badge>
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-white leading-tight mb-4" style={{ fontFamily: "var(--font-heading)" }}>
+            <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-white leading-[1.12] mb-6" style={{ fontFamily: "var(--font-heading)" }}>
               Your Path to Success Starts with{" "}
               <span className="text-[#f59e0b]">{BRAND_NAME}</span>
             </h1>
-            <p className="text-lg text-blue-100 mb-8 leading-relaxed">
+            <p className="max-w-xl text-base md:text-lg text-blue-100 mb-10 leading-8">
               Get high-quality NIOS study materials — TMAs, Solved Papers, Guess Papers & Notes.
               Instant digital delivery. Trusted by thousands of students across India.
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap items-center gap-4">
               <Link href="/products">
                 <Button size="lg" className="bg-[#f59e0b] hover:bg-[#d97706] text-white font-semibold text-base px-8">
                   Explore Courses <ArrowRight className="w-4 h-4 ml-2" />
