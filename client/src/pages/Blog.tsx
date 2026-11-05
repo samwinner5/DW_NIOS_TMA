@@ -47,6 +47,14 @@ export default function Blog() {
             {posts.map(post => (
               <Link key={post.id} href={`/blog/${post.slug}`}>
                 <Card className="group hover:shadow-lg transition-all duration-300 cursor-pointer h-full border-gray-100">
+                  {post.coverImageUrl && (
+                    <img
+                      src={post.coverImageUrl}
+                      alt={post.title}
+                      className="w-full aspect-video object-cover rounded-t-lg"
+                      loading="lazy"
+                    />
+                  )}
                   <CardContent className="p-6">
                     <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">
                       <Calendar className="w-3.5 h-3.5" />

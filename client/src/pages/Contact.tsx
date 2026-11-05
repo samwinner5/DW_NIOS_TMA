@@ -75,7 +75,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900">Email</h3>
-                  <a href="mailto:info@doonwinneracademy.com" className="text-gray-600 hover:text-[#1e3a8a]">info@doonwinneracademy.com</a>
+                  <a href="mailto:support@doonwinner.in" className="text-gray-600 hover:text-[#1e3a8a]">support@doonwinner.in</a>
                 </div>
               </div>
 

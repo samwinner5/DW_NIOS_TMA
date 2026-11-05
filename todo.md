@@ -1,8 +1,9 @@
 
 
-## Class Navigation and Contact Page Fix
-- [x] Make Class 10th and Class 12th navbar links directly clickable
-- [x] Synchronize product filters when the URL class query changes
-- [x] Update Contact page address to Near SBI Bank, Fazilnagar, Kushinagar, Uttar Pradesh, 274401
-- [x] Replace remaining outdated homepage WhatsApp links
-- [x] Verify both class clicks, Contact page, tests, TypeScript, and production build
+## Contact Email and NIOS Admission CTA Article
+- [x] Change Contact page email to support@doonwinner.in
+- [x] Research official NIOS 2026-27 Stream 1–4 schedules and examination modes
+- [x] Publish a CTA article with admissions.doonwinner.in, 8874042453, and the ₹1,999 Doon Winner service charge
+- [x] Add the generated branded cover image and render it in blog cards and article pages
+- [x] Add article title, excerpt, cover alt text, page title, and meta description for SEO
+- [x] Verify Contact page, blog listing, article page, cover storage, tests, TypeScript, and production build

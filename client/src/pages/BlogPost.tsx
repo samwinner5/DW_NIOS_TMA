@@ -7,10 +7,24 @@ import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { Calendar, ArrowLeft, BookOpen } from "lucide-react";
 import { Streamdown } from "streamdown";
+import { useEffect } from "react";
 
 export default function BlogPost() {
   const { slug } = useParams<{ slug: string }>();
   const { data: post, isLoading } = trpc.blog.bySlug.useQuery({ slug: slug || "" }, { enabled: !!slug });
+
+  useEffect(() => {
+    if (!post) return;
+    document.title = `${post.title} | Doon Winner Academy`;
+    const description = post.excerpt || "NIOS admission guidance, deadlines, and study materials from Doon Winner Academy.";
+    let meta = document.querySelector('meta[name="description"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.setAttribute("name", "description");
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", description);
+  }, [post]);
 
   if (isLoading) {
     return (
@@ -64,6 +78,14 @@ export default function BlogPost() {
           <h1 className="text-3xl font-bold text-gray-900 mb-6" style={{ fontFamily: "var(--font-heading)" }}>
             {post.title}
           </h1>
+
+          {post.coverImageUrl && (
+            <img
+              src={post.coverImageUrl}
+              alt={post.title}
+              className="w-full aspect-video object-cover rounded-xl mb-8 shadow-sm"
+            />
+          )}
 
           <Card>
             <CardContent className="p-8 prose prose-lg max-w-none">
