@@ -17,6 +17,7 @@ import BlogPost from "./pages/BlogPost";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import StaticPage from "./pages/StaticPage";
+import Login from "./pages/Login";
 
 function Router() {
   return (
@@ -25,6 +26,7 @@ function Router() {
       <Route path="/products" component={Products} />
       <Route path="/product/:slug" component={ProductDetail} />
       <Route path="/cart" component={Cart} />
+      <Route path="/login" component={Login} />
       <Route path="/checkout" component={Checkout} />
       <Route path="/order-success" component={OrderSuccess} />
       <Route path="/dashboard" component={Dashboard} />

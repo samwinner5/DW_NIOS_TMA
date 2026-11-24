@@ -8,7 +8,6 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { getLoginUrl } from "@/const";
 import { toast } from "sonner";
 import {
   ShoppingCart, FileText, Download, Shield, Clock,
@@ -161,7 +160,7 @@ export default function ProductDetail() {
                   {addToCart.isPending ? "Adding..." : "Add to Cart"}
                 </Button>
               ) : (
-                <a href={getLoginUrl()} className="flex-1">
+                <a href="/login" className="flex-1">
                   <Button size="lg" className="bg-[#f59e0b] hover:bg-[#d97706] text-white font-semibold w-full">
                     Login to Buy
                   </Button>
