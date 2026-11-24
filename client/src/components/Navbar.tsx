@@ -9,7 +9,7 @@ import { ShoppingCart, User, Menu, Search, ChevronDown, BookOpen, Phone, LogOut,
 import { useState } from "react";
 import { BRAND_NAME, WHATSAPP_NUMBER } from "@shared/const";
 
-const LOGO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663377862192/8rKExfVtSPqss4UTTe4kWC/dwa-logo-5JDUDMp5eqsDNL8WRc5DVL.webp";
+const LOGO_URL = "/manus-storage/doon-winner-logo-auth_39000ce1.png";
 
 const navLinks = [
   { label: "Home", href: "/" },

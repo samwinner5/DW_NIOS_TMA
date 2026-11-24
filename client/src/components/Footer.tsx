@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { BRAND_NAME } from "@shared/const";
 
-const LOGO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310519663377862192/8rKExfVtSPqss4UTTe4kWC/dwa-logo-5JDUDMp5eqsDNL8WRc5DVL.webp";
+const LOGO_URL = "/manus-storage/doon-winner-logo-auth_39000ce1.png";
 
 export default function Footer() {
   return (
@@ -12,7 +12,7 @@ export default function Footer() {
           {/* Brand */}
           <div>
             <div className="flex items-center gap-2 mb-4">
-              <img src={LOGO_URL} alt={BRAND_NAME} className="h-10 w-auto brightness-200" />
+              <img src={LOGO_URL} alt={BRAND_NAME} className="h-10 w-10 rounded-full object-cover ring-2 ring-[#f59e0b]/70" />
               <div>
                 <div className="text-lg font-bold leading-tight">Doon Winner</div>
                 <div className="text-xs text-[#f59e0b] font-semibold -mt-0.5 tracking-wide">ACADEMY</div>
