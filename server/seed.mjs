@@ -41,12 +41,13 @@ async function seed() {
   console.log("Seeding products...");
   let productCount = 0;
   for (const classLevel of ["10th", "12th"]) {
-    const subjects = classLevel === "10th" ? class10Subjects : class12Subjects;
-    for (const subject of subjects) {
-      for (const materialType of materialTypes) {
-        const title = `NIOS Class ${classLevel} ${subject} - ${materialType} 2026`;
-        const slug = slugify(`nios-class-${classLevel}-${subject}-${materialType}-2026`);
-        const description = `Complete ${materialType} for NIOS Class ${classLevel} ${subject}. Prepared by expert teachers with detailed explanations and solutions. Updated for 2026 session.`;
+      const subjects = classLevel === "10th" ? class10Subjects : class12Subjects;
+      for (const subject of subjects) {
+        for (const materialType of materialTypes) {
+        const session = materialType === "TMA" ? "2026-2027" : "2026";
+        const title = `NIOS Class ${classLevel} ${subject} - ${materialType} ${session}`;
+        const slug = slugify(`nios-class-${classLevel}-${subject}-${materialType}-${session}`);
+        const description = `Complete ${materialType} for NIOS Class ${classLevel} ${subject}. Prepared by expert teachers with detailed explanations and solutions. Updated for ${session} session.`;
         const categoryId = catMap[catSlugs[materialType]] || 1;
         const isFeatured = productCount < 8;
 
